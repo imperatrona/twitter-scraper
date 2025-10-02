@@ -39,7 +39,28 @@ func (s *Scraper) delayRequest() {
 }
 
 func (s *Scraper) prepareRequest(req *http.Request) error {
+	// Set comprehensive browser headers for better anti-detection
 	req.Header.Set("User-Agent", s.userAgent)
+	req.Header.Set("Accept", "application/json, text/plain, */*")
+	req.Header.Set("Accept-Language", "en-US,en;q=0.9")
+	req.Header.Set("Accept-Encoding", "gzip, deflate, br")
+	req.Header.Set("DNT", "1")
+	req.Header.Set("Connection", "keep-alive")
+	req.Header.Set("Upgrade-Insecure-Requests", "1")
+	req.Header.Set("Sec-Fetch-Dest", "empty")
+	req.Header.Set("Sec-Fetch-Mode", "cors")
+	req.Header.Set("Sec-Fetch-Site", "same-origin")
+	req.Header.Set("Cache-Control", "no-cache")
+	req.Header.Set("Pragma", "no-cache")
+
+	// Add modern browser headers for parity with web requests
+	req.Header.Set("Origin", "https://twitter.com")
+	req.Header.Set("Referer", "https://twitter.com/")
+
+	// Add Chrome-specific headers
+	req.Header.Set("Sec-Ch-Ua", `"Google Chrome";v="131", "Chromium";v="131", "Not_A Brand";v="24"`)
+	req.Header.Set("Sec-Ch-Ua-Mobile", "?0")
+	req.Header.Set("Sec-Ch-Ua-Platform", `"Windows"`)
 
 	if !s.isLogged {
 		if err := s.setGuestToken(req); err != nil {
@@ -49,6 +70,10 @@ func (s *Scraper) prepareRequest(req *http.Request) error {
 
 	s.setAuthorizationHeader(req)
 	s.setCSRFToken(req)
+	// Keep CSRF in sync if header missing but cookie exists
+	if req.Header.Get("X-CSRF-Token") == "" {
+		s.setCSRFToken(req)
+	}
 
 	return nil
 }
@@ -87,6 +112,18 @@ func (s *Scraper) handleResponse(resp *http.Response, target interface{}) error 
 	}
 
 	if resp.StatusCode != http.StatusOK {
+		// Log blocked responses for debugging
+		fmt.Printf("=== API BLOCKED RESPONSE DEBUG ===\n")
+		fmt.Printf("URL: %s\n", resp.Request.URL.String())
+		fmt.Printf("Method: %s\n", resp.Request.Method)
+		fmt.Printf("Status: %s\n", resp.Status)
+		fmt.Printf("Headers: %v\n", resp.Header)
+		fmt.Printf("Body Length: %d bytes\n", len(content))
+		fmt.Printf("Body Preview (first 500 chars):\n%s\n", string(content[:min(500, len(content))]))
+		if len(content) > 500 {
+			fmt.Printf("... (truncated, full body is %d bytes)\n", len(content))
+		}
+		fmt.Printf("=== END API BLOCKED RESPONSE DEBUG ===\n")
 		return fmt.Errorf("response status %s: %s", resp.Status, content)
 	}
 
