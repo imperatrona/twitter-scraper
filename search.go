@@ -4,7 +4,6 @@ import (
 	"context"
 	"net/http"
 	"net/url"
-	"strconv"
 )
 
 // searchURL is the SearchTimeline GraphQL endpoint. The query id rotates, so
@@ -55,34 +54,12 @@ func (timeline *searchTimeline) parseTweets() ([]*Tweet, string) {
 	return tweets, cursor
 }
 
-// parseSearchTweet converts a tweet result, filling the legacy user object from
-// the modern core object when the response no longer carries a legacy user.
+// parseSearchTweet converts a tweet result, ignoring non-tweet entries.
 func parseSearchTweet(res *result) *Tweet {
 	if res.Typename != "Tweet" && res.Typename != "TweetWithVisibilityResults" {
 		return nil
 	}
-	var legacy *legacyTweet = &res.Legacy
-	var user *legacyUser = &res.Core.UserResults.Result.Legacy
-	var views = res.Views.Count
-	if res.Typename == "TweetWithVisibilityResults" {
-		legacy = &res.Tweet.Legacy
-		user = &res.Tweet.Core.UserResults.Result.Legacy
-		views = res.Tweet.Views.Count
-	}
-	if user.ScreenName == "" {
-		core := res.Core.UserResults.Result.Core
-		if res.Typename == "TweetWithVisibilityResults" {
-			core = res.Tweet.Core.UserResults.Result.Core
-		}
-		user.ScreenName = core.ScreenName
-		user.Name = core.Name
-		user.IDStr = res.Core.UserResults.Result.RestID
-	}
-	tweet := parseLegacyTweet(user, legacy)
-	if tweet != nil && tweet.Views == 0 && views != "" {
-		tweet.Views, _ = strconv.Atoi(views)
-	}
-	return tweet
+	return res.parse()
 }
 
 func (timeline *searchTimeline) parseUsers() ([]*Profile, string) {

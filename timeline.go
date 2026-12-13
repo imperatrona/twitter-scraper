@@ -86,6 +86,16 @@ func (result *result) parse() *Tweet {
 		legacy = &result.Tweet.Legacy
 		user = &result.Tweet.Core.UserResults.Result.Legacy
 	}
+	// Modern responses have no legacy user object, so fill it from core.
+	if user.ScreenName == "" {
+		core := result.Core.UserResults.Result.Core
+		if result.Typename == "TweetWithVisibilityResults" {
+			core = result.Tweet.Core.UserResults.Result.Core
+		}
+		user.ScreenName = core.ScreenName
+		user.Name = core.Name
+		user.IDStr = result.Core.UserResults.Result.RestID
+	}
 	tw := parseLegacyTweet(user, legacy)
 	if tw == nil {
 		return nil
@@ -300,34 +310,35 @@ type timeline struct {
 func (timeline *timeline) parseTweets() ([]*Tweet, string) {
 	var cursor string
 	var tweets []*Tweet
-	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
-		for _, entry := range instruction.Entries {
+
+	parseEntries := func(entries []entry) {
+		for _, entry := range entries {
 			if entry.Content.CursorType == "Bottom" {
 				cursor = entry.Content.Value
 				continue
 			}
-			if entry.Content.ItemContent.TweetResults.Result.Typename == "Tweet" || entry.Content.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-				if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+			if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+				tweets = append(tweets, tweet)
+			}
+			for _, item := range entry.Content.Items {
+				if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
 					tweets = append(tweets, tweet)
 				}
 			}
-			if len(entry.Content.Items) > 0 {
-				for _, item := range entry.Content.Items {
-					if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
-						tweets = append(tweets, tweet)
-					}
-				}
+		}
+	}
+
+	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
+		parseEntries(instruction.Entries)
+		for _, item := range instruction.ModuleItems {
+			if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
+				tweets = append(tweets, tweet)
 			}
 		}
-		if len(instruction.ModuleItems) > 0 {
-			for _, entry := range instruction.ModuleItems {
-				if entry.Item.ItemContent.TweetResults.Result.Typename == "Tweet" || entry.Item.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-					if tweet := entry.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
-						tweets = append(tweets, tweet)
-					}
-				}
-			}
-		}
+	}
+	// UserTweetsAndReplies returns the non-v2 timeline shape.
+	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
+		parseEntries(instruction.Entries)
 	}
 	return tweets, cursor
 }
