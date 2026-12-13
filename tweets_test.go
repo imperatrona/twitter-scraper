@@ -6,7 +6,7 @@ import (
 )
 
 func TestGetTweets(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -43,7 +43,7 @@ func TestGetTweets(t *testing.T) {
 }
 
 func TestGetTweet(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -62,7 +62,7 @@ func TestGetTweet(t *testing.T) {
 }
 
 func TestGetTweetsAndReplies(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 

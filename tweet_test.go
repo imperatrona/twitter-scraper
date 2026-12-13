@@ -5,7 +5,7 @@ import (
 )
 
 func TestGetTweetRetweeters(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 	tweetId := "1792634158977568997"

@@ -2,10 +2,12 @@ package twitterscraper_test
 
 import (
 	"testing"
+
+	twitterscraper "github.com/imperatrona/twitter-scraper"
 )
 
 func TestGetGuestToken(t *testing.T) {
-	scraper := newTestScraper(true)
+	scraper := twitterscraper.New()
 
 	if err := scraper.GetGuestToken(); err != nil {
 		t.Errorf("getGuestToken() error = %v", err)
@@ -16,10 +18,10 @@ func TestGetGuestToken(t *testing.T) {
 }
 
 func TestClearGuestToken(t *testing.T) {
-	scraper := newTestScraper(false)
+	scraper := newTestScraper()
 
 	scraper.ClearGuestToken()
-	
+
 	if scraper.IsGuestToken() {
 		t.Error("Expected empty guestToken")
 	}

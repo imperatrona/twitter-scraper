@@ -5,7 +5,7 @@ import (
 )
 
 func TestGetProfile(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -27,7 +27,7 @@ func TestGetProfile(t *testing.T) {
 }
 
 func TestGetProfileByID(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -43,7 +43,7 @@ func TestGetProfileByID(t *testing.T) {
 }
 
 func TestGetProfileErrorNotFound(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -54,7 +54,7 @@ func TestGetProfileErrorNotFound(t *testing.T) {
 }
 
 func TestGetUserIDByScreenName(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 

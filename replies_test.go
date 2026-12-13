@@ -5,7 +5,7 @@ import (
 )
 
 func TestGetReplies(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 

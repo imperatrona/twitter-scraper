@@ -5,7 +5,7 @@ import (
 )
 
 func TestGetAccountSettings(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -20,7 +20,7 @@ func TestGetAccountSettings(t *testing.T) {
 }
 
 func TestGetAccountList(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 

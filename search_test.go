@@ -8,7 +8,7 @@ import (
 )
 
 func TestFetchSearchCursor(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -27,7 +27,7 @@ func TestFetchSearchCursor(t *testing.T) {
 }
 
 func TestGetSearchTweets(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
@@ -65,7 +65,7 @@ func TestGetSearchTweets(t *testing.T) {
 }
 
 func TestGetSearchProfiles(t *testing.T) {
-	if skipAuthTest {
+	if !authConfigured {
 		t.Skip("Skipping test due to environment variable")
 	}
 
