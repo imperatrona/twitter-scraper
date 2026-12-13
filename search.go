@@ -2,11 +2,13 @@ package twitterscraper
 
 import (
 	"context"
+	"net/http"
 	"net/url"
-	"strconv"
 )
 
-const searchURL = "https://api.x.com/graphql/bshMIjqDk8LTXTq4w91WKw/SearchTimeline"
+// searchURL is the SearchTimeline GraphQL endpoint. The query id rotates, so
+// refresh it from a browser capture when search starts returning 404.
+const searchURL = "https://x.com/i/api/graphql/WcMk5GS1l9BTv_pVWxqS8A/SearchTimeline"
 
 type searchTimeline struct {
 	Data struct {
@@ -34,30 +36,30 @@ func (timeline *searchTimeline) parseTweets() ([]*Tweet, string) {
 				continue
 			}
 			for _, entry := range instruction.Entries {
-				if entry.Content.ItemContent.TweetDisplayType == "Tweet" {
-					var legacy *legacyTweet = &entry.Content.ItemContent.TweetResults.Result.Legacy
-					var user *legacyUser = &entry.Content.ItemContent.TweetResults.Result.Core.UserResults.Result.Legacy
-					if entry.Content.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-						legacy = &entry.Content.ItemContent.TweetResults.Result.Tweet.Legacy
-						user = &entry.Content.ItemContent.TweetResults.Result.Tweet.Core.UserResults.Result.Legacy
-					}
-					if tweet := parseLegacyTweet(user, legacy); tweet != nil {
-						var views = entry.Content.ItemContent.TweetResults.Result.Views.Count
-						if entry.Content.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-							views = entry.Content.ItemContent.TweetResults.Result.Tweet.Views.Count
-						}
-						if tweet.Views == 0 && views != "" {
-							tweet.Views, _ = strconv.Atoi(views)
-						}
+				if tweet := parseSearchTweet(&entry.Content.ItemContent.TweetResults.Result); tweet != nil {
+					tweets = append(tweets, tweet)
+				}
+				// Media results are returned as timeline modules.
+				for _, item := range entry.Content.Items {
+					if tweet := parseSearchTweet(&item.Item.ItemContent.TweetResults.Result); tweet != nil {
 						tweets = append(tweets, tweet)
 					}
-				} else if entry.Content.CursorType == "Bottom" {
+				}
+				if entry.Content.CursorType == "Bottom" {
 					cursor = entry.Content.Value
 				}
 			}
 		}
 	}
 	return tweets, cursor
+}
+
+// parseSearchTweet converts a tweet result, ignoring non-tweet entries.
+func parseSearchTweet(res *result) *Tweet {
+	if res.Typename != "Tweet" && res.Typename != "TweetWithVisibilityResults" {
+		return nil
+	}
+	return res.parse()
 }
 
 func (timeline *searchTimeline) parseUsers() ([]*Profile, string) {
@@ -70,11 +72,8 @@ func (timeline *searchTimeline) parseUsers() ([]*Profile, string) {
 				continue
 			}
 			for _, entry := range instruction.Entries {
-				if entry.Content.ItemContent.UserDisplayType == "User" {
-					if profile := parseProfileV2(entry.Content.ItemContent.UserResults.Result); profile.Name != "" {
-						if profile.UserID == "" {
-							profile.UserID = entry.Content.ItemContent.UserResults.Result.RestID
-						}
+				if entry.Content.ItemContent.UserResults.Result.Typename == "User" {
+					if profile := entry.Content.ItemContent.UserResults.Result.parse(); profile.Name != "" {
 						profiles = append(profiles, &profile)
 					}
 				} else if entry.Content.CursorType == "Bottom" {
@@ -98,6 +97,21 @@ func (s *Scraper) SearchProfiles(ctx context.Context, query string, maxProfilesN
 
 // getSearchTimeline gets results for a given search query, via the Twitter frontend API
 func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*searchTimeline, error) {
+	req, err := s.buildSearchRequest(query, maxNbr, cursor)
+	if err != nil {
+		return nil, err
+	}
+
+	var timeline searchTimeline
+	err = s.RequestAPI(req, &timeline)
+	if err != nil {
+		return nil, err
+	}
+	return &timeline, nil
+}
+
+// buildSearchRequest builds the SearchTimeline GraphQL request.
+func (s *Scraper) buildSearchRequest(query string, maxNbr int, cursor string) (*http.Request, error) {
 	if maxNbr > 50 {
 		maxNbr = 50
 	}
@@ -108,56 +122,57 @@ func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*s
 	}
 
 	variables := map[string]interface{}{
-		"rawQuery":    query,
-		"count":       maxNbr,
-		"querySource": "typed_query",
-		"product":     "Top",
+		"rawQuery":                               query,
+		"count":                                  maxNbr,
+		"querySource":                            "typed_query",
+		"product":                                "Top",
+		"withGrokTranslatedBio":                  true,
+		"withQuickPromoteEligibilityTweetFields": false,
 	}
 
 	features := map[string]interface{}{
-		"rweb_video_screen_enabled":                                         true,
-		"profile_label_improvements_pcf_label_in_post_enabled":              true,
-		"responsive_web_profile_redirect_enabled":                           true,
-		"rweb_tipjar_consumption_enabled":                                   true,
-		"verified_phone_label_enabled":                                      false,
-		"creator_subscriptions_tweet_preview_api_enabled":                   true,
-		"responsive_web_graphql_timeline_navigation_enabled":                true,
-		"responsive_web_graphql_skip_user_profile_image_extensions_enabled": false,
-		"premium_content_api_read_enabled":                                  false,
-		"communities_web_enable_tweet_community_results_fetch":              true,
-		"c9s_tweet_anatomy_moderator_badge_enabled":                         true,
-		"responsive_web_grok_analyze_button_fetch_trends_enabled":           false,
-		"responsive_web_grok_analyze_post_followups_enabled":                false,
-		"responsive_web_jetfuel_frame":                                      false,
-		"responsive_web_grok_share_attachment_enabled":                      true,
-		"articles_preview_enabled":                                          true,
-		"responsive_web_edit_tweet_api_enabled":                             true,
-		"graphql_is_translatable_rweb_tweet_is_translatable_enabled":        true,
-		"view_counts_everywhere_api_enabled":                                true,
-		"longform_notetweets_consumption_enabled":                           true,
-		"responsive_web_twitter_article_tweet_consumption_enabled":          false,
-		"tweet_awards_web_tipping_enabled":                                  false,
-		"responsive_web_grok_show_grok_translated_post":                     true,
-		"responsive_web_grok_analysis_button_from_backend":                  true,
-		"creator_subscriptions_quote_tweet_preview_enabled":                 false,
-		"freedom_of_speech_not_reach_fetch_enabled":                         true,
-		"standardized_nudges_misinfo":                                       true,
+		"rweb_video_screen_enabled":                                               false,
+		"rweb_cashtags_enabled":                                                   true,
+		"profile_label_improvements_pcf_label_in_post_enabled":                    true,
+		"responsive_web_profile_redirect_enabled":                                 true,
+		"rweb_tipjar_consumption_enabled":                                         false,
+		"verified_phone_label_enabled":                                            false,
+		"creator_subscriptions_tweet_preview_api_enabled":                         true,
+		"responsive_web_graphql_timeline_navigation_enabled":                      true,
+		"premium_content_api_read_enabled":                                        false,
+		"communities_web_enable_tweet_community_results_fetch":                    true,
+		"c9s_tweet_anatomy_moderator_badge_enabled":                               true,
+		"responsive_web_grok_analyze_button_fetch_trends_enabled":                 false,
+		"responsive_web_grok_analyze_post_followups_enabled":                      true,
+		"rweb_cashtags_composer_attachment_enabled":                               true,
+		"responsive_web_jetfuel_frame":                                            true,
+		"rweb_sports_post_context_enabled":                                        true,
+		"x_elections_post_context_enabled":                                        true,
+		"responsive_web_grok_share_attachment_enabled":                            true,
+		"responsive_web_grok_annotations_enabled":                                 true,
+		"articles_preview_enabled":                                                true,
+		"responsive_web_edit_tweet_api_enabled":                                   true,
+		"rweb_conversational_replies_downvote_enabled":                            false,
+		"graphql_is_translatable_rweb_tweet_is_translatable_enabled":              true,
+		"view_counts_everywhere_api_enabled":                                      true,
+		"longform_notetweets_consumption_enabled":                                 true,
+		"responsive_web_twitter_article_tweet_consumption_enabled":                true,
+		"content_disclosure_indicator_enabled":                                    true,
+		"content_disclosure_ai_generated_indicator_enabled":                       true,
+		"responsive_web_grok_show_grok_translated_post":                           true,
+		"responsive_web_grok_analysis_button_from_backend":                        true,
+		"post_ctas_fetch_enabled":                                                 true,
+		"freedom_of_speech_not_reach_fetch_enabled":                               true,
+		"standardized_nudges_misinfo":                                             true,
 		"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": true,
 		"longform_notetweets_rich_text_read_enabled":                              true,
-		"longform_notetweets_inline_media_enabled":                                true,
+		"longform_notetweets_inline_media_enabled":                                false,
+		"responsive_web_nested_quote_preview_enabled":                             true,
 		"responsive_web_grok_image_annotation_enabled":                            true,
 		"responsive_web_grok_imagine_annotation_enabled":                          true,
+		"responsive_web_made_on_x_label_enabled":                                  false,
 		"responsive_web_grok_community_note_auto_translation_is_enabled":          true,
 		"responsive_web_enhance_cards_enabled":                                    false,
-	}
-
-	fieldToggles := map[string]interface{}{
-		"withPayments":                true,
-		"withAuxiliaryUserLabels":     false,
-		"withArticleRichContentState": true,
-		"withArticlePlainText":        false,
-		"withGrokAnalyze":             false,
-		"withDisallowedReplyControls": false,
 	}
 
 	if cursor != "" {
@@ -166,10 +181,10 @@ func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*s
 	switch s.searchMode {
 	case SearchLatest:
 		variables["product"] = "Latest"
-	case SearchPhotos:
-		variables["product"] = "Photos"
-	case SearchVideos:
-		variables["product"] = "Videos"
+		variables["withGrokTranslatedBio"] = false
+	case SearchPhotos, SearchVideos:
+		variables["product"] = "Media"
+		variables["withGrokTranslatedBio"] = false
 	case SearchUsers:
 		variables["product"] = "People"
 	}
@@ -177,15 +192,9 @@ func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*s
 	q := url.Values{}
 	q.Set("variables", mapToJSONString(variables))
 	q.Set("features", mapToJSONString(features))
-	q.Set("fieldToggles", mapToJSONString(fieldToggles))
 	req.URL.RawQuery = q.Encode()
 
-	var timeline searchTimeline
-	err = s.RequestAPI(req, &timeline)
-	if err != nil {
-		return nil, err
-	}
-	return &timeline, nil
+	return req, nil
 }
 
 // FetchSearchTweets gets tweets for a given search query, via the Twitter frontend API

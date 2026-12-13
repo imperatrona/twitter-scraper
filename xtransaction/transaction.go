@@ -1,4 +1,4 @@
-package twitterscraper
+package xtransaction
 
 import (
 	"crypto/sha256"
@@ -19,6 +19,7 @@ import (
 var (
 	indicesRegex      = regexp.MustCompile(`\(\w{1}\[(\d{1,2})\],\s*16\)`)
 	onDemandFileRegex = regexp.MustCompile(`['|"]{1}ondemand\.s['|"]{1}:\s*['|"]{1}([\w]*)['|"]{1}`)
+	onDemandNameRegex = regexp.MustCompile(`(\d+):"ondemand\.s"`)
 )
 
 const (
@@ -26,11 +27,34 @@ const (
 	defaultKeyword         = "obfiowerehiring"
 )
 
-// GetTransactionID generates x-client-transaction-id
-func (s *Scraper) GetTransactionID(method, path string) (string, error) {
+// Generator produces x-client-transaction-id header values for X.com requests.
+type Generator struct {
+	client    *http.Client
+	userAgent string
+	ctx       *context
+}
+
+type context struct {
+	keyBytes     []int
+	animationKey string
+	updatedAt    time.Time
+}
+
+// New creates a Generator that fetches transaction context using client.
+func New(client *http.Client, userAgent string) *Generator {
+	return &Generator{client: client, userAgent: userAgent}
+}
+
+// SetUserAgent sets the user agent used when fetching transaction context.
+func (g *Generator) SetUserAgent(userAgent string) {
+	g.userAgent = userAgent
+}
+
+// TransactionID generates x-client-transaction-id
+func (g *Generator) TransactionID(method, path string) (string, error) {
 	// Check cache (10 mins)
-	if s.txCtx == nil || time.Since(s.txCtx.updatedAt) > 10*time.Minute {
-		if err := s.updateTransactionContext(); err != nil {
+	if g.ctx == nil || time.Since(g.ctx.updatedAt) > 10*time.Minute {
+		if err := g.updateContext(); err != nil {
 			return "", err
 		}
 	}
@@ -45,14 +69,14 @@ func (s *Scraper) GetTransactionID(method, path string) (string, error) {
 		timeNowBytes[i] = byte((timeNowInt >> (i * 8)) & 0xFF)
 	}
 
-	hashInput := fmt.Sprintf("%s!%s!%d%s%s", method, path, timeNowInt, defaultKeyword, s.txCtx.animationKey)
+	hashInput := fmt.Sprintf("%s!%s!%d%s%s", method, path, timeNowInt, defaultKeyword, g.ctx.animationKey)
 	sha := sha256.Sum256([]byte(hashInput))
 	hashBytes := sha[:]
 
 	randomNum := byte(rand.Intn(256))
 
 	bytesArr := []byte{}
-	for _, k := range s.txCtx.keyBytes {
+	for _, k := range g.ctx.keyBytes {
 		bytesArr = append(bytesArr, byte(k))
 	}
 	bytesArr = append(bytesArr, timeNowBytes...)
@@ -67,10 +91,10 @@ func (s *Scraper) GetTransactionID(method, path string) (string, error) {
 	return strings.TrimRight(base64.StdEncoding.EncodeToString(out), "="), nil
 }
 
-func (s *Scraper) updateTransactionContext() error {
+func (g *Generator) updateContext() error {
 	req, _ := http.NewRequest("GET", "https://x.com", nil)
-	req.Header.Set("User-Agent", s.userAgent)
-	resp, err := s.client.Do(req)
+	req.Header.Set("User-Agent", g.userAgent)
+	resp, err := g.client.Do(req)
 	if err != nil {
 		return err
 	}
@@ -103,16 +127,20 @@ func (s *Scraper) updateTransactionContext() error {
 		return err
 	}
 
-	match := onDemandFileRegex.FindStringSubmatch(bodyString)
-	if len(match) < 2 {
+	filename := findOndemandHash(bodyString)
+	if filename == "" {
+		if match := onDemandFileRegex.FindStringSubmatch(bodyString); len(match) >= 2 {
+			filename = match[1]
+		}
+	}
+	if filename == "" {
 		return fmt.Errorf("ondemand file not found")
 	}
-	filename := match[1]
 	ondemandURL := fmt.Sprintf("https://abs.twimg.com/responsive-web/client-web/ondemand.s.%sa.js", filename)
 
 	reqJS, _ := http.NewRequest("GET", ondemandURL, nil)
-	reqJS.Header.Set("User-Agent", s.userAgent)
-	respJS, err := s.client.Do(reqJS)
+	reqJS.Header.Set("User-Agent", g.userAgent)
+	respJS, err := g.client.Do(reqJS)
 	if err != nil {
 		return err
 	}
@@ -150,12 +178,26 @@ func (s *Scraper) updateTransactionContext() error {
 
 	animationKey := animate(frameRow, targetTime)
 
-	s.txCtx = &transactionContext{
+	g.ctx = &context{
 		keyBytes:     keyBytes,
 		animationKey: animationKey,
 		updatedAt:    time.Now(),
 	}
 	return nil
+}
+
+// findOndemandHash resolves the ondemand.s chunk hash from the page's chunk maps,
+// which map chunk id to name ("59924":"ondemand.s") and chunk id to hash.
+func findOndemandHash(bodyString string) string {
+	name := onDemandNameRegex.FindStringSubmatch(bodyString)
+	if len(name) < 2 {
+		return ""
+	}
+	hashRegex := regexp.MustCompile(regexp.QuoteMeta(name[1]) + `:"([0-9a-f]{6,})"`)
+	for _, m := range hashRegex.FindAllStringSubmatch(bodyString, -1) {
+		return m[1]
+	}
+	return ""
 }
 
 func findMetaContent(n *html.Node, name string) string {

@@ -1,4 +1,4 @@
-package twitterscraper
+package xtransaction
 
 import "math"
 
@@ -53,4 +53,3 @@ func (c *cubic) getValue(timeVal float64) float64 {
 func (c *cubic) calculate(a, b, m float64) float64 {
 	return 3.0*a*(1-m)*(1-m)*m + 3.0*b*(1-m)*m*m + m*m*m
 }
-

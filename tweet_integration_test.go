@@ -1,3 +1,5 @@
+//go:build integration
+
 package twitterscraper_test
 
 import (
@@ -5,14 +7,12 @@ import (
 )
 
 func TestGetTweetRetweeters(t *testing.T) {
-	if skipAuthTest {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 	tweetId := "1792634158977568997"
 
-	retweeters, _, err := testScraper.GetTweetRetweeters(tweetId, 20, "")
+	retweeters, _, err := scraper.GetTweetRetweeters(tweetId, 20, "")
 	if err != nil {
-		t.Error(err)
+		t.Fatal(err)
 	}
 
 	if len(retweeters) == 0 {

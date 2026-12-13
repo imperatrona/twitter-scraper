@@ -18,6 +18,19 @@ type (
 		Indices     []int  `json:"indices"`
 	}
 
+	// userCore is the modern user object returned alongside legacy fields.
+	userCore struct {
+		CreatedAt  string `json:"created_at"`
+		Name       string `json:"name"`
+		ScreenName string `json:"screen_name"`
+	}
+
+	// userRelationshipCounts holds follower/following counts of the modern user object.
+	userRelationshipCounts struct {
+		Followers int `json:"followers"`
+		Following int `json:"following"`
+	}
+
 	// Photo type.
 	Photo struct {
 		ID  string

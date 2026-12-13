@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type tweet struct {
 	Core struct {
 		UserResults struct {
 			Result struct {
+				Core           userCore   `json:"core"`
+				RestID         string     `json:"rest_id"`
 				IsBlueVerified bool       `json:"is_blue_verified"`
 				Legacy         legacyUser `json:"legacy"`
 			} `json:"result"`
@@ -83,6 +86,16 @@ func (result *result) parse() *Tweet {
 		legacy = &result.Tweet.Legacy
 		user = &result.Tweet.Core.UserResults.Result.Legacy
 	}
+	// Modern responses have no legacy user object, so fill it from core.
+	if user.ScreenName == "" {
+		core := result.Core.UserResults.Result.Core
+		if result.Typename == "TweetWithVisibilityResults" {
+			core = result.Tweet.Core.UserResults.Result.Core
+		}
+		user.ScreenName = core.ScreenName
+		user.Name = core.Name
+		user.IDStr = result.Core.UserResults.Result.RestID
+	}
 	tw := parseLegacyTweet(user, legacy)
 	if tw == nil {
 		return nil
@@ -141,6 +154,7 @@ type userResult struct {
 	HasGraduatedAccess         bool                  `json:"has_graduated_access"`
 	IsBlueVerified             bool                  `json:"is_blue_verified"`
 	ProfileImageShape          string                `json:"profile_image_shape"`
+	Core                       userCore              `json:"core"`
 	Legacy                     legacyUserV2          `json:"legacy"`
 	LegacyExtendedProfile      legacyExtendedProfile `json:"legacy_extended_profile"`
 	IsProfileTranslatable      bool                  `json:"is_profile_translatable"`
@@ -149,10 +163,83 @@ type userResult struct {
 	UserSeedTweetCount         int                   `json:"user_seed_tweet_count"`
 	PremiumGiftingEligible     bool                  `json:"premium_gifting_eligible"`
 	CreatorSubscriptionsCount  int                   `json:"creator_subscriptions_count"`
+
+	// Modern (non-legacy) user fields.
+	Avatar                   struct{ ImageURL string }    `json:"avatar"`
+	Banner                   struct{ ImageURL string }    `json:"banner"`
+	Location                 struct{ Location string }    `json:"location"`
+	Privacy                  struct{ Protected bool }     `json:"privacy"`
+	Verification             struct{ Verified bool }      `json:"verification"`
+	Website                  struct{ URL string }         `json:"website"`
+	ProfileBio               struct{ Description string } `json:"profile_bio"`
+	RelationshipCounts       userRelationshipCounts       `json:"relationship_counts"`
+	RelationshipPerspectives struct {
+		Following  bool `json:"following"`
+		FollowedBy bool `json:"followed_by"`
+	} `json:"relationship_perspectives"`
+	TweetCounts struct {
+		Tweets      int `json:"tweets"`
+		MediaTweets int `json:"media_tweets"`
+	} `json:"tweet_counts"`
+	PossiblySensitive bool `json:"possibly_sensitive"`
 }
 
 func (result *userResult) parse() Profile {
-	return parseProfileV2(*result)
+	profile := parseProfileV2(*result)
+	// Modern responses no longer carry the legacy user object.
+	if result.Core.ScreenName != "" {
+		if result.Legacy.ScreenName == "" {
+			profile.Username = result.Core.ScreenName
+		}
+		if result.Legacy.Name == "" {
+			profile.Name = result.Core.Name
+		}
+		if profile.URL == "https://x.com/" || profile.URL == "" {
+			profile.URL = "https://x.com/" + result.Core.ScreenName
+		}
+	}
+	if result.RestID != "" {
+		profile.UserID = result.RestID
+	}
+	if profile.Avatar == "" {
+		profile.Avatar = result.Avatar.ImageURL
+	}
+	if profile.Banner == "" {
+		profile.Banner = result.Banner.ImageURL
+	}
+	if profile.Biography == "" {
+		profile.Biography = result.ProfileBio.Description
+	}
+	if profile.Location == "" {
+		profile.Location = result.Location.Location
+	}
+	if profile.Website == "" {
+		profile.Website = result.Website.URL
+	}
+	if profile.FollowersCount == 0 {
+		profile.FollowersCount = result.RelationshipCounts.Followers
+	}
+	if profile.FollowingCount == 0 {
+		profile.FollowingCount = result.RelationshipCounts.Following
+	}
+	if profile.TweetsCount == 0 {
+		profile.TweetsCount = result.TweetCounts.Tweets
+	}
+	if profile.MediaCount == 0 {
+		profile.MediaCount = result.TweetCounts.MediaTweets
+	}
+	if profile.Joined == nil && result.Core.CreatedAt != "" {
+		if tm, err := time.Parse(time.RubyDate, result.Core.CreatedAt); err == nil {
+			tm = tm.UTC()
+			profile.Joined = &tm
+		}
+	}
+	profile.IsPrivate = profile.IsPrivate || result.Privacy.Protected
+	profile.IsVerified = profile.IsVerified || result.Verification.Verified
+	profile.Sensitive = profile.Sensitive || result.PossiblySensitive
+	profile.Following = profile.Following || result.RelationshipPerspectives.Following
+	profile.FollowedBy = profile.FollowedBy || result.RelationshipPerspectives.FollowedBy
+	return profile
 }
 
 type item struct {
@@ -191,8 +278,7 @@ type entry struct {
 	} `json:"content"`
 }
 
-// timeline v2 JSON object
-type timelineV2 struct {
+type timeline struct {
 	Data struct {
 		User struct {
 			Result struct {
@@ -221,42 +307,43 @@ type timelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *timelineV2) parseTweets() ([]*Tweet, string) {
+func (timeline *timeline) parseTweets() ([]*Tweet, string) {
 	var cursor string
 	var tweets []*Tweet
-	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
-		for _, entry := range instruction.Entries {
+
+	parseEntries := func(entries []entry) {
+		for _, entry := range entries {
 			if entry.Content.CursorType == "Bottom" {
 				cursor = entry.Content.Value
 				continue
 			}
-			if entry.Content.ItemContent.TweetResults.Result.Typename == "Tweet" || entry.Content.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-				if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+			if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+				tweets = append(tweets, tweet)
+			}
+			for _, item := range entry.Content.Items {
+				if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
 					tweets = append(tweets, tweet)
-				}
-			}
-			if len(entry.Content.Items) > 0 {
-				for _, item := range entry.Content.Items {
-					if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
-						tweets = append(tweets, tweet)
-					}
-				}
-			}
-		}
-		if len(instruction.ModuleItems) > 0 {
-			for _, entry := range instruction.ModuleItems {
-				if entry.Item.ItemContent.TweetResults.Result.Typename == "Tweet" || entry.Item.ItemContent.TweetResults.Result.Typename == "TweetWithVisibilityResults" {
-					if tweet := entry.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
-						tweets = append(tweets, tweet)
-					}
 				}
 			}
 		}
 	}
+
+	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
+		parseEntries(instruction.Entries)
+		for _, item := range instruction.ModuleItems {
+			if tweet := item.Item.ItemContent.TweetResults.Result.parse(); tweet != nil {
+				tweets = append(tweets, tweet)
+			}
+		}
+	}
+	// UserTweetsAndReplies returns the non-v2 timeline shape.
+	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
+		parseEntries(instruction.Entries)
+	}
 	return tweets, cursor
 }
 
-type bookmarksTimelineV2 struct {
+type bookmarksTimeline struct {
 	Data struct {
 		Bookmarks struct {
 			Timeline struct {
@@ -269,7 +356,7 @@ type bookmarksTimelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *bookmarksTimelineV2) parseTweets() ([]*Tweet, string) {
+func (timeline *bookmarksTimeline) parseTweets() ([]*Tweet, string) {
 	var cursor string
 	var tweets []*Tweet
 	for _, instruction := range timeline.Data.Bookmarks.Timeline.Instructions {
@@ -288,7 +375,41 @@ func (timeline *bookmarksTimelineV2) parseTweets() ([]*Tweet, string) {
 	return tweets, cursor
 }
 
-type retweetersTimelineV2 struct {
+type bookmarksSearchTimeline struct {
+	Data struct {
+		SearchByRawQuery struct {
+			BookmarksSearchTimeline struct {
+				Timeline struct {
+					Instructions []struct {
+						Entries []entry `json:"entries"`
+						Type    string  `json:"type"`
+					} `json:"instructions"`
+				} `json:"timeline"`
+			} `json:"bookmarks_search_timeline"`
+		} `json:"search_by_raw_query"`
+	} `json:"data"`
+}
+
+func (timeline *bookmarksSearchTimeline) parseTweets() ([]*Tweet, string) {
+	var cursor string
+	var tweets []*Tweet
+	for _, instruction := range timeline.Data.SearchByRawQuery.BookmarksSearchTimeline.Timeline.Instructions {
+		for _, entry := range instruction.Entries {
+			if entry.Content.CursorType == "Bottom" {
+				cursor = entry.Content.Value
+				continue
+			}
+			if entry.Content.ItemContent.TweetResults.Result.Typename == "Tweet" {
+				if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+					tweets = append(tweets, tweet)
+				}
+			}
+		}
+	}
+	return tweets, cursor
+}
+
+type retweetersTimeline struct {
 	Data struct {
 		RetweetersTimeline struct {
 			Timeline struct {
@@ -301,7 +422,7 @@ type retweetersTimelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *retweetersTimelineV2) parseUsers() ([]*Profile, string) {
+func (timeline *retweetersTimeline) parseUsers() ([]*Profile, string) {
 	var cursor string
 	var users []*Profile
 	for _, instruction := range timeline.Data.RetweetersTimeline.Timeline.Instructions {
@@ -319,11 +440,12 @@ func (timeline *retweetersTimelineV2) parseUsers() ([]*Profile, string) {
 	return users, cursor
 }
 
-func (timeline *timelineV2) parseUsers() ([]*Profile, string) {
+func (timeline *timeline) parseUsers() ([]*Profile, string) {
 	var cursor string
 	var users []*Profile
-	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
-		for _, entry := range instruction.Entries {
+
+	parseEntries := func(entries []entry) {
+		for _, entry := range entries {
 			if entry.Content.CursorType == "Bottom" {
 				cursor = entry.Content.Value
 				continue
@@ -333,6 +455,13 @@ func (timeline *timelineV2) parseUsers() ([]*Profile, string) {
 				users = append(users, &user)
 			}
 		}
+	}
+
+	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
+		parseEntries(instruction.Entries)
+	}
+	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
+		parseEntries(instruction.Entries)
 	}
 	return users, cursor
 }
