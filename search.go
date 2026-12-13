@@ -7,9 +7,8 @@ import (
 	"strconv"
 )
 
-// searchURL is the SearchTimeline GraphQL endpoint. Unlike most operations it
-// is served from x.com/i/api, not api.x.com. The query id rotates, so refresh
-// it from a browser capture when search starts returning 404.
+// searchURL is the SearchTimeline GraphQL endpoint. The query id rotates, so
+// refresh it from a browser capture when search starts returning 404.
 const searchURL = "https://x.com/i/api/graphql/WcMk5GS1l9BTv_pVWxqS8A/SearchTimeline"
 
 type searchTimeline struct {

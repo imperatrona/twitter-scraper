@@ -17,7 +17,7 @@ type AccountList struct {
 
 func (s *Scraper) GetAccountList() ([]Account, error) {
 	var list AccountList
-	req, err := s.newRequest("GET", "https://api.x.com/1.1/account/multi/list.json")
+	req, err := s.newRequest("GET", "https://x.com/i/api/1.1/account/multi/list.json")
 	if err != nil {
 		return list.Users, err
 	}
