@@ -375,6 +375,40 @@ func (timeline *bookmarksTimeline) parseTweets() ([]*Tweet, string) {
 	return tweets, cursor
 }
 
+type bookmarksSearchTimeline struct {
+	Data struct {
+		SearchByRawQuery struct {
+			BookmarksSearchTimeline struct {
+				Timeline struct {
+					Instructions []struct {
+						Entries []entry `json:"entries"`
+						Type    string  `json:"type"`
+					} `json:"instructions"`
+				} `json:"timeline"`
+			} `json:"bookmarks_search_timeline"`
+		} `json:"search_by_raw_query"`
+	} `json:"data"`
+}
+
+func (timeline *bookmarksSearchTimeline) parseTweets() ([]*Tweet, string) {
+	var cursor string
+	var tweets []*Tweet
+	for _, instruction := range timeline.Data.SearchByRawQuery.BookmarksSearchTimeline.Timeline.Instructions {
+		for _, entry := range instruction.Entries {
+			if entry.Content.CursorType == "Bottom" {
+				cursor = entry.Content.Value
+				continue
+			}
+			if entry.Content.ItemContent.TweetResults.Result.Typename == "Tweet" {
+				if tweet := entry.Content.ItemContent.TweetResults.Result.parse(); tweet != nil {
+					tweets = append(tweets, tweet)
+				}
+			}
+		}
+	}
+	return tweets, cursor
+}
+
 type retweetersTimeline struct {
 	Data struct {
 		RetweetersTimeline struct {
@@ -409,8 +443,9 @@ func (timeline *retweetersTimeline) parseUsers() ([]*Profile, string) {
 func (timeline *timeline) parseUsers() ([]*Profile, string) {
 	var cursor string
 	var users []*Profile
-	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
-		for _, entry := range instruction.Entries {
+
+	parseEntries := func(entries []entry) {
+		for _, entry := range entries {
 			if entry.Content.CursorType == "Bottom" {
 				cursor = entry.Content.Value
 				continue
@@ -420,6 +455,13 @@ func (timeline *timeline) parseUsers() ([]*Profile, string) {
 				users = append(users, &user)
 			}
 		}
+	}
+
+	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
+		parseEntries(instruction.Entries)
+	}
+	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {
+		parseEntries(instruction.Entries)
 	}
 	return users, cursor
 }

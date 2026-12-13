@@ -93,7 +93,7 @@ func (s *Scraper) handleResponse(resp *http.Response, target interface{}) error 
 		return err
 	}
 
-	if resp.StatusCode != http.StatusOK {
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return fmt.Errorf("response status %s: %s", resp.Status, content)
 	}
 
