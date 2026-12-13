@@ -1,15 +1,20 @@
 # Changelog
 
-## next
+## v0.1.0
+
+13.12.2026
 
 - Removed `Login`, `LoginOpenAccount`, `WithOpenAccount`
 - Removed `GetTrends`
 - Removed `GetAccountSettings`
+- Removed `GetSpace`
+- Removed `WithReplies`
 - Migrated endpoints and cookies from `twitter.com` to `x.com`
-- Added `x-client-transaction-id` generation
-- Added method `WithDisableKeepAlives`
+- Added `x-client-transaction-id` generation by @grantfosterdev
+- Added method `WithDisableKeepAlives` by @grantfosterdev
+
 - Test auth config now loads from `.env` instead of `.vscode/settings.json`; dropped `SKIP_AUTH_TEST`
-- Integration tests now require the `integration` build tag; added offline unit tests
+- By default all unit tests are offline, api tests now require the `integration` build tag, and mutating integration tests require the `mutating` build tag
 
 ## v0.0.13
 
