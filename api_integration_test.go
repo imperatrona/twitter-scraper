@@ -1,3 +1,5 @@
+//go:build integration
+
 package twitterscraper_test
 
 import (

@@ -1,3 +1,5 @@
+//go:build integration
+
 package twitterscraper_test
 
 import (
@@ -5,14 +7,12 @@ import (
 )
 
 func TestGetReplies(t *testing.T) {
-	if !authConfigured {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 
 	// Use a tweet that likely has replies
 	tweetId := "1697304622749086011"
 
-	tweets, _, err := testScraper.GetTweetReplies(tweetId, "")
+	tweets, _, err := scraper.GetTweetReplies(tweetId, "")
 	if err != nil {
 		t.Fatal(err)
 	}

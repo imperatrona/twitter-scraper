@@ -1,3 +1,5 @@
+//go:build integration
+
 package twitterscraper_test
 
 import (
@@ -5,12 +7,10 @@ import (
 )
 
 func TestGetProfile(t *testing.T) {
-	if !authConfigured {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 
 	// Test with a well-known account that should always exist
-	profile, err := testScraper.GetProfile("X")
+	profile, err := scraper.GetProfile("X")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,12 +27,10 @@ func TestGetProfile(t *testing.T) {
 }
 
 func TestGetProfileByID(t *testing.T) {
-	if !authConfigured {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 
 	// X's user ID
-	profile, err := testScraper.GetProfileByID("783214")
+	profile, err := scraper.GetProfileByID("783214")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,22 +41,18 @@ func TestGetProfileByID(t *testing.T) {
 }
 
 func TestGetProfileErrorNotFound(t *testing.T) {
-	if !authConfigured {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 
-	_, err := testScraper.GetProfile("sample3123131nonexistent")
+	_, err := scraper.GetProfile("sample3123131nonexistent")
 	if err == nil {
 		t.Error("Expected Error for non-existent user, got success")
 	}
 }
 
 func TestGetUserIDByScreenName(t *testing.T) {
-	if !authConfigured {
-		t.Skip("Skipping test due to environment variable")
-	}
+	scraper := authenticatedScraper(t)
 
-	userID, err := testScraper.GetUserIDByScreenName("X")
+	userID, err := scraper.GetUserIDByScreenName("X")
 	if err != nil {
 		t.Fatal(err)
 	}

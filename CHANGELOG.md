@@ -4,9 +4,12 @@
 
 - Removed `Login`, `LoginOpenAccount`, `WithOpenAccount`
 - Removed `GetTrends`
+- Removed `GetAccountSettings`
 - Migrated endpoints and cookies from `twitter.com` to `x.com`
 - Added `x-client-transaction-id` generation
 - Added method `WithDisableKeepAlives`
+- Test auth config now loads from `.env` instead of `.vscode/settings.json`; dropped `SKIP_AUTH_TEST`
+- Integration tests now require the `integration` build tag; added offline unit tests
 
 ## v0.0.13
 

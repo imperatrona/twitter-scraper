@@ -648,13 +648,8 @@ media, err := scraper.UploadMedia("./files/movie.mp4")
 ```
 
 ### Account
+
 > Requires authentication!
-
-To get current account settings use `GetAccountSettings` method.
-
-```golang
-settings, err := scraper.GetAccountSettings()
-```
 
 If you use session with multiaccount you can use `GetAccountList` method to get slice of all accounts.
 
@@ -667,7 +662,7 @@ accounts, err := scraper.GetAccountList()
 ### User-Agent
 
 By default client uses user agent from mac google chrome v129.
- 
+
 ```
 Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36
 ```
@@ -722,4 +717,31 @@ scraper.WithReplies(true)
 
 ### Testing
 
-To run some tests, you need to set any form of authentication via environment variables. You can see all possible variables in .vscode/settings.json file. You can also set them in the file to use automatically in vscode, just make sure you don’t commit them in your contribution.
+Unit tests run offline:
+
+```shell
+go test ./...
+```
+
+Integration tests hit the live X API and require authentication. They are behind the `integration` build tag:
+
+```shell
+go test -tags integration ./...
+```
+
+Auth is read from `.env` (gitignored) or the environment. Copy `.env.example` and fill in the values:
+
+```shell
+cp .env.example .env
+```
+
+| Variable         | Description                                                       |
+| ---------------- | ----------------------------------------------------------------- |
+| `AUTH_TOKEN`     | `auth_token` cookie                                               |
+| `CSRF_TOKEN`     | `ct0` cookie                                                      |
+| `COOKIES`        | JSON array of `http.Cookie`, used when `AUTH_TOKEN` is not set    |
+| `PROXY`          | Proxy address, applied only when `PROXY_REQUIRED` is set          |
+| `PROXY_REQUIRED` | Any value enables `PROXY` for every request, not just proxy tests |
+| `DELAY`          | Seconds between requests, default `1`                             |
+
+`AUTH_TOKEN`/`CSRF_TOKEN` take precedence over `COOKIES`. If no auth is provided, integration tests that need it are skipped. A `cookies.json` file in the working directory is also picked up as a fallback.
