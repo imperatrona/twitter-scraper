@@ -191,8 +191,7 @@ type entry struct {
 	} `json:"content"`
 }
 
-// timeline v2 JSON object
-type timelineV2 struct {
+type timeline struct {
 	Data struct {
 		User struct {
 			Result struct {
@@ -221,7 +220,7 @@ type timelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *timelineV2) parseTweets() ([]*Tweet, string) {
+func (timeline *timeline) parseTweets() ([]*Tweet, string) {
 	var cursor string
 	var tweets []*Tweet
 	for _, instruction := range timeline.Data.User.Result.TimelineV2.Timeline.Instructions {
@@ -256,7 +255,7 @@ func (timeline *timelineV2) parseTweets() ([]*Tweet, string) {
 	return tweets, cursor
 }
 
-type bookmarksTimelineV2 struct {
+type bookmarksTimeline struct {
 	Data struct {
 		Bookmarks struct {
 			Timeline struct {
@@ -269,7 +268,7 @@ type bookmarksTimelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *bookmarksTimelineV2) parseTweets() ([]*Tweet, string) {
+func (timeline *bookmarksTimeline) parseTweets() ([]*Tweet, string) {
 	var cursor string
 	var tweets []*Tweet
 	for _, instruction := range timeline.Data.Bookmarks.Timeline.Instructions {
@@ -288,7 +287,7 @@ func (timeline *bookmarksTimelineV2) parseTweets() ([]*Tweet, string) {
 	return tweets, cursor
 }
 
-type retweetersTimelineV2 struct {
+type retweetersTimeline struct {
 	Data struct {
 		RetweetersTimeline struct {
 			Timeline struct {
@@ -301,7 +300,7 @@ type retweetersTimelineV2 struct {
 	} `json:"data"`
 }
 
-func (timeline *retweetersTimelineV2) parseUsers() ([]*Profile, string) {
+func (timeline *retweetersTimeline) parseUsers() ([]*Profile, string) {
 	var cursor string
 	var users []*Profile
 	for _, instruction := range timeline.Data.RetweetersTimeline.Timeline.Instructions {
@@ -319,7 +318,7 @@ func (timeline *retweetersTimelineV2) parseUsers() ([]*Profile, string) {
 	return users, cursor
 }
 
-func (timeline *timelineV2) parseUsers() ([]*Profile, string) {
+func (timeline *timeline) parseUsers() ([]*Profile, string) {
 	var cursor string
 	var users []*Profile
 	for _, instruction := range timeline.Data.User.Result.Timeline.Timeline.Instructions {

@@ -3,9 +3,10 @@
 ## next
 
 - Removed `Login`, `LoginOpenAccount`, `WithOpenAccount`
+- Removed `GetTrends`
 - Migrated endpoints and cookies from `twitter.com` to `x.com`
 - Added `x-client-transaction-id` generation
-- Added method `WithDisableKeepAlives`.
+- Added method `WithDisableKeepAlives`
 
 ## v0.0.13
 

@@ -57,7 +57,7 @@ func (s *Scraper) GetTweetRetweeters(tweetId string, maxUsersNbr int, cursor str
 	query.Set("features", mapToJSONString(features))
 	req.URL.RawQuery = query.Encode()
 
-	var timeline retweetersTimelineV2
+	var timeline retweetersTimeline
 	err = s.RequestAPI(req, &timeline)
 	if err != nil {
 		return nil, "", err

@@ -4,7 +4,7 @@
 
 Twitter’s API is pricey and has lots of limitations. But their frontend has its own API, which was reverse-engineered by [@n0madic](https://github.com/n0madic) and maintained by [@imperatrona](https://github.com/imperatrona). Some endpoints require authentication, but it is easy to scale by buying new accounts and proxies.
 
-You can use this library to get tweets, profiles, and trends trivially.
+You can use this library to get tweets and profiles trivially.
 
 <details>
 <summary><h2>Table of Contents</h2></summary>
@@ -34,7 +34,6 @@ You can use this library to get tweets, profiles, and trends trivially.
   - [Get profile](#get-profile)
   - [Get profile by id](#get-profile-by-id)
   - [Search profile](#search-profile)
-  - [Get trends](#get-trends)
   - [Get following](#get-following)
   - [Get followers](#get-followers)
   - [Get space](#get-space)
@@ -460,12 +459,6 @@ for profile := range scraper.SearchProfiles(context.Background(), "Twitter", 50)
 
 ```golang
 profiles, cursor, err := scraper.FetchSearchProfiles("taylorswift13", 20, cursor)
-```
-
-### Get trends
-
-```golang
-trends, err := scraper.GetTrends()
 ```
 
 ### Get following

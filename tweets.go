@@ -90,7 +90,7 @@ func (s *Scraper) FetchTweetsAndRepliesByUserID(userID string, maxReplysNbr int,
 	query.Set("features", mapToJSONString(features))
 	req.URL.RawQuery = query.Encode()
 
-	var timeline timelineV2
+	var timeline timeline
 	err = s.RequestAPI(req, &timeline)
 	if err != nil {
 		return nil, "", err
@@ -152,7 +152,7 @@ func (s *Scraper) FetchTweetsByUserID(userID string, maxTweetsNbr int, cursor st
 	query.Set("features", mapToJSONString(features))
 	req.URL.RawQuery = query.Encode()
 
-	var timeline timelineV2
+	var timeline timeline
 	err = s.RequestAPI(req, &timeline)
 	if err != nil {
 		return nil, "", err
