@@ -19,6 +19,7 @@ import (
 var (
 	indicesRegex      = regexp.MustCompile(`\(\w{1}\[(\d{1,2})\],\s*16\)`)
 	onDemandFileRegex = regexp.MustCompile(`['|"]{1}ondemand\.s['|"]{1}:\s*['|"]{1}([\w]*)['|"]{1}`)
+	onDemandNameRegex = regexp.MustCompile(`(\d+):"ondemand\.s"`)
 )
 
 const (
@@ -126,11 +127,15 @@ func (g *Generator) updateContext() error {
 		return err
 	}
 
-	match := onDemandFileRegex.FindStringSubmatch(bodyString)
-	if len(match) < 2 {
+	filename := findOndemandHash(bodyString)
+	if filename == "" {
+		if match := onDemandFileRegex.FindStringSubmatch(bodyString); len(match) >= 2 {
+			filename = match[1]
+		}
+	}
+	if filename == "" {
 		return fmt.Errorf("ondemand file not found")
 	}
-	filename := match[1]
 	ondemandURL := fmt.Sprintf("https://abs.twimg.com/responsive-web/client-web/ondemand.s.%sa.js", filename)
 
 	reqJS, _ := http.NewRequest("GET", ondemandURL, nil)
@@ -179,6 +184,20 @@ func (g *Generator) updateContext() error {
 		updatedAt:    time.Now(),
 	}
 	return nil
+}
+
+// findOndemandHash resolves the ondemand.s chunk hash from the page's chunk maps,
+// which map chunk id to name ("59924":"ondemand.s") and chunk id to hash.
+func findOndemandHash(bodyString string) string {
+	name := onDemandNameRegex.FindStringSubmatch(bodyString)
+	if len(name) < 2 {
+		return ""
+	}
+	hashRegex := regexp.MustCompile(regexp.QuoteMeta(name[1]) + `:"([0-9a-f]{6,})"`)
+	for _, m := range hashRegex.FindAllStringSubmatch(bodyString, -1) {
+		return m[1]
+	}
+	return ""
 }
 
 func findMetaContent(n *html.Node, name string) string {

@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"time"
 )
 
 type tweet struct {
 	Core struct {
 		UserResults struct {
 			Result struct {
+				Core           userCore   `json:"core"`
+				RestID         string     `json:"rest_id"`
 				IsBlueVerified bool       `json:"is_blue_verified"`
 				Legacy         legacyUser `json:"legacy"`
 			} `json:"result"`
@@ -141,6 +144,7 @@ type userResult struct {
 	HasGraduatedAccess         bool                  `json:"has_graduated_access"`
 	IsBlueVerified             bool                  `json:"is_blue_verified"`
 	ProfileImageShape          string                `json:"profile_image_shape"`
+	Core                       userCore              `json:"core"`
 	Legacy                     legacyUserV2          `json:"legacy"`
 	LegacyExtendedProfile      legacyExtendedProfile `json:"legacy_extended_profile"`
 	IsProfileTranslatable      bool                  `json:"is_profile_translatable"`
@@ -149,10 +153,83 @@ type userResult struct {
 	UserSeedTweetCount         int                   `json:"user_seed_tweet_count"`
 	PremiumGiftingEligible     bool                  `json:"premium_gifting_eligible"`
 	CreatorSubscriptionsCount  int                   `json:"creator_subscriptions_count"`
+
+	// Modern (non-legacy) user fields.
+	Avatar                   struct{ ImageURL string }    `json:"avatar"`
+	Banner                   struct{ ImageURL string }    `json:"banner"`
+	Location                 struct{ Location string }    `json:"location"`
+	Privacy                  struct{ Protected bool }     `json:"privacy"`
+	Verification             struct{ Verified bool }      `json:"verification"`
+	Website                  struct{ URL string }         `json:"website"`
+	ProfileBio               struct{ Description string } `json:"profile_bio"`
+	RelationshipCounts       userRelationshipCounts       `json:"relationship_counts"`
+	RelationshipPerspectives struct {
+		Following  bool `json:"following"`
+		FollowedBy bool `json:"followed_by"`
+	} `json:"relationship_perspectives"`
+	TweetCounts struct {
+		Tweets      int `json:"tweets"`
+		MediaTweets int `json:"media_tweets"`
+	} `json:"tweet_counts"`
+	PossiblySensitive bool `json:"possibly_sensitive"`
 }
 
 func (result *userResult) parse() Profile {
-	return parseProfileV2(*result)
+	profile := parseProfileV2(*result)
+	// Modern responses no longer carry the legacy user object.
+	if result.Core.ScreenName != "" {
+		if result.Legacy.ScreenName == "" {
+			profile.Username = result.Core.ScreenName
+		}
+		if result.Legacy.Name == "" {
+			profile.Name = result.Core.Name
+		}
+		if profile.URL == "https://x.com/" || profile.URL == "" {
+			profile.URL = "https://x.com/" + result.Core.ScreenName
+		}
+	}
+	if result.RestID != "" {
+		profile.UserID = result.RestID
+	}
+	if profile.Avatar == "" {
+		profile.Avatar = result.Avatar.ImageURL
+	}
+	if profile.Banner == "" {
+		profile.Banner = result.Banner.ImageURL
+	}
+	if profile.Biography == "" {
+		profile.Biography = result.ProfileBio.Description
+	}
+	if profile.Location == "" {
+		profile.Location = result.Location.Location
+	}
+	if profile.Website == "" {
+		profile.Website = result.Website.URL
+	}
+	if profile.FollowersCount == 0 {
+		profile.FollowersCount = result.RelationshipCounts.Followers
+	}
+	if profile.FollowingCount == 0 {
+		profile.FollowingCount = result.RelationshipCounts.Following
+	}
+	if profile.TweetsCount == 0 {
+		profile.TweetsCount = result.TweetCounts.Tweets
+	}
+	if profile.MediaCount == 0 {
+		profile.MediaCount = result.TweetCounts.MediaTweets
+	}
+	if profile.Joined == nil && result.Core.CreatedAt != "" {
+		if tm, err := time.Parse(time.RubyDate, result.Core.CreatedAt); err == nil {
+			tm = tm.UTC()
+			profile.Joined = &tm
+		}
+	}
+	profile.IsPrivate = profile.IsPrivate || result.Privacy.Protected
+	profile.IsVerified = profile.IsVerified || result.Verification.Verified
+	profile.Sensitive = profile.Sensitive || result.PossiblySensitive
+	profile.Following = profile.Following || result.RelationshipPerspectives.Following
+	profile.FollowedBy = profile.FollowedBy || result.RelationshipPerspectives.FollowedBy
+	return profile
 }
 
 type item struct {

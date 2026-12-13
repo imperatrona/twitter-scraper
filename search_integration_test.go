@@ -55,8 +55,28 @@ func TestGetSearchProfiles(t *testing.T) {
 		if profile.UserID == "" {
 			t.Error("Expected UserID is not empty")
 		}
+		if profile.Username == "" {
+			t.Error("Expected Username is not empty")
+		}
 	}
 
-	// Profile search may legitimately return fewer results, so only log the count.
-	t.Logf("Got %d profiles", count)
+	if count == 0 {
+		t.Error("Expected at least some profiles")
+	}
+}
+
+func TestGetSearchMediaTweets(t *testing.T) {
+	scraper := authenticatedScraper(t).SetSearchMode(twitterscraper.SearchPhotos)
+
+	count := 0
+	seen := make(map[string]bool)
+	for tweet := range scraper.SearchTweets(context.Background(), "twitter", 5) {
+		if checkTweet(t, tweet, seen) {
+			count++
+		}
+	}
+
+	if count == 0 {
+		t.Error("Expected at least some media tweets")
+	}
 }
