@@ -16,20 +16,26 @@ import (
 
 // Scraper object
 type Scraper struct {
-	bearerToken    string
-	client         *http.Client
-	delay          int64
-	guestToken     string
-	guestCreatedAt time.Time
-	includeReplies bool
-	isLogged       bool
-	isOpenAccount  bool
-	oAuthToken     string
-	oAuthSecret    string
-	proxy          string
-	userAgent      string
-	searchMode     SearchMode
-	wg             sync.WaitGroup
+	bearerToken      string
+	client           *http.Client
+	delay            int64
+	disableKeepAlives bool
+	guestToken       string
+	guestCreatedAt   time.Time
+	isLogged         bool
+	proxy            string
+	userAgent        string
+	searchMode       SearchMode
+	wg               sync.WaitGroup
+
+	// Transaction ID Cache
+	txCtx *transactionContext
+}
+
+type transactionContext struct {
+	keyBytes     []int
+	animationKey string
+	updatedAt    time.Time
 }
 
 // SearchMode type
@@ -50,7 +56,9 @@ const (
 
 // default http client timeout
 const DefaultClientTimeout = 10 * time.Second
-const DefaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0.0.0 Safari/537.36"
+
+// DefaultUserAgent - Chrome 131 on macOS (December 2024)
+const DefaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 
 // New creates a Scraper object
 func New() *Scraper {
@@ -87,15 +95,16 @@ func (s *Scraper) WithDelay(seconds int64) *Scraper {
 	return s
 }
 
-// WithReplies enable/disable load timeline with tweet replies
-func (s *Scraper) WithReplies(b bool) *Scraper {
-	s.includeReplies = b
-	return s
-}
-
 // client timeout
 func (s *Scraper) WithClientTimeout(timeout time.Duration) *Scraper {
 	s.client.Timeout = timeout
+	return s
+}
+
+// WithDisableKeepAlives disables HTTP keep-alive on the transport.
+// Use when making burst requests to avoid connection reuse patterns that may trigger rate limits.
+func (s *Scraper) WithDisableKeepAlives() *Scraper {
+	s.disableKeepAlives = true
 	return s
 }
 
@@ -105,7 +114,8 @@ func (s *Scraper) WithClientTimeout(timeout time.Duration) *Scraper {
 func (s *Scraper) SetProxy(proxyAddr string) error {
 	if proxyAddr == "" {
 		s.client.Transport = &http.Transport{
-			TLSNextProto: make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
+			DisableKeepAlives: s.disableKeepAlives,
+			TLSNextProto:      make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
 			DialContext: (&net.Dialer{
 				Timeout: s.client.Timeout,
 			}).DialContext,
@@ -119,8 +129,9 @@ func (s *Scraper) SetProxy(proxyAddr string) error {
 			return err
 		}
 		s.client.Transport = &http.Transport{
-			Proxy:        http.ProxyURL(urlproxy),
-			TLSNextProto: make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
+			DisableKeepAlives: s.disableKeepAlives,
+			Proxy:             http.ProxyURL(urlproxy),
+			TLSNextProto:      make(map[string]func(authority string, c *tls.Conn) http.RoundTripper),
 			DialContext: (&net.Dialer{
 				Timeout: s.client.Timeout,
 			}).DialContext,
@@ -162,7 +173,8 @@ func (s *Scraper) SetProxy(proxyAddr string) error {
 		if contextDialer, ok := dialSocksProxy.(proxy.ContextDialer); ok {
 			dialContext := contextDialer.DialContext
 			s.client.Transport = &http.Transport{
-				DialContext: dialContext,
+				DisableKeepAlives: s.disableKeepAlives,
+				DialContext:       dialContext,
 			}
 		} else {
 			return errors.New("failed type assertion to DialContext")

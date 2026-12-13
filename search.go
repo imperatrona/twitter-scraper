@@ -2,12 +2,11 @@ package twitterscraper
 
 import (
 	"context"
-	"errors"
 	"net/url"
 	"strconv"
 )
 
-const searchURL = "https://twitter.com/i/api/graphql/nK1dw4oV3k4w5TdtcAdSww/SearchTimeline"
+const searchURL = "https://api.x.com/graphql/bshMIjqDk8LTXTq4w91WKw/SearchTimeline"
 
 type searchTimeline struct {
 	Data struct {
@@ -99,10 +98,6 @@ func (s *Scraper) SearchProfiles(ctx context.Context, query string, maxProfilesN
 
 // getSearchTimeline gets results for a given search query, via the Twitter frontend API
 func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*searchTimeline, error) {
-	if !s.isLogged {
-		return nil, errors.New("scraper is not logged in for search")
-	}
-
 	if maxNbr > 50 {
 		maxNbr = 50
 	}
@@ -120,30 +115,49 @@ func (s *Scraper) getSearchTimeline(query string, maxNbr int, cursor string) (*s
 	}
 
 	features := map[string]interface{}{
-		"rweb_lists_timeline_redesign_enabled":                                    true,
-		"responsive_web_graphql_exclude_directive_enabled":                        true,
-		"verified_phone_label_enabled":                                            false,
-		"creator_subscriptions_tweet_preview_api_enabled":                         true,
-		"responsive_web_graphql_timeline_navigation_enabled":                      true,
-		"responsive_web_graphql_skip_user_profile_image_extensions_enabled":       false,
-		"tweetypie_unmention_optimization_enabled":                                true,
-		"responsive_web_edit_tweet_api_enabled":                                   true,
-		"graphql_is_translatable_rweb_tweet_is_translatable_enabled":              true,
-		"view_counts_everywhere_api_enabled":                                      true,
-		"longform_notetweets_consumption_enabled":                                 true,
-		"responsive_web_twitter_article_tweet_consumption_enabled":                false,
-		"tweet_awards_web_tipping_enabled":                                        false,
-		"freedom_of_speech_not_reach_fetch_enabled":                               true,
-		"standardized_nudges_misinfo":                                             true,
+		"rweb_video_screen_enabled":                                         true,
+		"profile_label_improvements_pcf_label_in_post_enabled":              true,
+		"responsive_web_profile_redirect_enabled":                           true,
+		"rweb_tipjar_consumption_enabled":                                   true,
+		"verified_phone_label_enabled":                                      false,
+		"creator_subscriptions_tweet_preview_api_enabled":                   true,
+		"responsive_web_graphql_timeline_navigation_enabled":                true,
+		"responsive_web_graphql_skip_user_profile_image_extensions_enabled": false,
+		"premium_content_api_read_enabled":                                  false,
+		"communities_web_enable_tweet_community_results_fetch":              true,
+		"c9s_tweet_anatomy_moderator_badge_enabled":                         true,
+		"responsive_web_grok_analyze_button_fetch_trends_enabled":           false,
+		"responsive_web_grok_analyze_post_followups_enabled":                false,
+		"responsive_web_jetfuel_frame":                                      false,
+		"responsive_web_grok_share_attachment_enabled":                      true,
+		"articles_preview_enabled":                                          true,
+		"responsive_web_edit_tweet_api_enabled":                             true,
+		"graphql_is_translatable_rweb_tweet_is_translatable_enabled":        true,
+		"view_counts_everywhere_api_enabled":                                true,
+		"longform_notetweets_consumption_enabled":                           true,
+		"responsive_web_twitter_article_tweet_consumption_enabled":          false,
+		"tweet_awards_web_tipping_enabled":                                  false,
+		"responsive_web_grok_show_grok_translated_post":                     true,
+		"responsive_web_grok_analysis_button_from_backend":                  true,
+		"creator_subscriptions_quote_tweet_preview_enabled":                 false,
+		"freedom_of_speech_not_reach_fetch_enabled":                         true,
+		"standardized_nudges_misinfo":                                       true,
 		"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": true,
 		"longform_notetweets_rich_text_read_enabled":                              true,
 		"longform_notetweets_inline_media_enabled":                                true,
-		"responsive_web_media_download_video_enabled":                             false,
+		"responsive_web_grok_image_annotation_enabled":                            true,
+		"responsive_web_grok_imagine_annotation_enabled":                          true,
+		"responsive_web_grok_community_note_auto_translation_is_enabled":          true,
 		"responsive_web_enhance_cards_enabled":                                    false,
 	}
 
 	fieldToggles := map[string]interface{}{
-		"withArticleRichContentState": false,
+		"withPayments":                true,
+		"withAuxiliaryUserLabels":     false,
+		"withArticleRichContentState": true,
+		"withArticlePlainText":        false,
+		"withGrokAnalyze":             false,
+		"withDisallowedReplyControls": false,
 	}
 
 	if cursor != "" {
