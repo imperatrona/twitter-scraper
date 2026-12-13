@@ -51,7 +51,7 @@ func (s *Scraper) prepareRequest(req *http.Request) error {
 	s.setCSRFToken(req)
 
 	if s.isLogged {
-		tid, err := s.GetTransactionID(req.Method, req.URL.Path)
+		tid, err := s.tx.TransactionID(req.Method, req.URL.Path)
 		if err == nil && tid != "" {
 			req.Header.Set("x-client-transaction-id", tid)
 		}

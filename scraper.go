@@ -12,6 +12,8 @@ import (
 	"time"
 
 	"golang.org/x/net/proxy"
+
+	"github.com/imperatrona/twitter-scraper/xtransaction"
 )
 
 // Scraper object
@@ -28,14 +30,8 @@ type Scraper struct {
 	searchMode       SearchMode
 	wg               sync.WaitGroup
 
-	// Transaction ID Cache
-	txCtx *transactionContext
-}
-
-type transactionContext struct {
-	keyBytes     []int
-	animationKey string
-	updatedAt    time.Time
+	// Transaction ID generator
+	tx *xtransaction.Generator
 }
 
 // SearchMode type
@@ -63,13 +59,15 @@ const DefaultUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleW
 // New creates a Scraper object
 func New() *Scraper {
 	jar, _ := cookiejar.New(nil)
+	client := &http.Client{
+		Jar:     jar,
+		Timeout: DefaultClientTimeout,
+	}
 	return &Scraper{
 		bearerToken: bearerToken,
 		userAgent:   DefaultUserAgent,
-		client: &http.Client{
-			Jar:     jar,
-			Timeout: DefaultClientTimeout,
-		},
+		client:      client,
+		tx:          xtransaction.New(client, DefaultUserAgent),
 	}
 }
 
@@ -187,6 +185,7 @@ func (s *Scraper) SetProxy(proxyAddr string) error {
 
 func (s *Scraper) SetUserAgent(userAgent string) {
 	s.userAgent = userAgent
+	s.tx.SetUserAgent(userAgent)
 }
 
 func (s *Scraper) GetUserAgent() string {
