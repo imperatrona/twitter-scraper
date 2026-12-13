@@ -85,3 +85,44 @@ func TestLikeAndUnlikeTweet(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestCreateReplyTweet(t *testing.T) {
+	scraper := authenticatedScraper(t)
+
+	parent, err := scraper.CreateTweet(twitterscraper.NewTweet{
+		Text: "reply test parent",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := scraper.DeleteTweet(parent.ID); err != nil {
+			t.Error(err)
+		}
+	})
+
+	reply, err := scraper.CreateTweet(twitterscraper.NewTweet{
+		Text: "reply test child",
+		Reply: &twitterscraper.TweetReply{
+			ReplyToTweetID: parent.ID,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := scraper.DeleteTweet(reply.ID); err != nil {
+			t.Error(err)
+		}
+	})
+
+	if !reply.IsReply {
+		t.Error("Expected reply to be marked as a reply")
+	}
+	if reply.InReplyToStatusID != parent.ID {
+		t.Errorf("Expected InReplyToStatusID %s, got %s", parent.ID, reply.InReplyToStatusID)
+	}
+	if reply.ConversationID != parent.ConversationID {
+		t.Errorf("Expected ConversationID %s, got %s", parent.ConversationID, reply.ConversationID)
+	}
+}

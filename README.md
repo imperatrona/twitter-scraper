@@ -550,6 +550,17 @@ tweet, err = scraper.CreateTweet(twitterscraper.NewTweet{
 })
 ```
 
+To reply to a tweet, set `Reply` with the target tweet id. `ExcludeReplyUserIDs` is optional and prevents listed users from being pulled into the reply:
+
+```golang
+tweet, err = scraper.CreateTweet(twitterscraper.NewTweet{
+    Text: "replying to a tweet",
+    Reply: &twitterscraper.TweetReply{
+        ReplyToTweetID: "1810458885008105870",
+    },
+})
+```
+
 ### Delete tweet
 
 > [!IMPORTANT]

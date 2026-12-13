@@ -12,6 +12,7 @@
 - Migrated endpoints and cookies from `twitter.com` to `x.com`
 - Added `x-client-transaction-id` generation by @grantfosterdev
 - Added method `WithDisableKeepAlives` by @grantfosterdev
+- Added reply support to `CreateTweet` by @tbdsux
 
 - Test auth config now loads from `.env` instead of `.vscode/settings.json`; dropped `SKIP_AUTH_TEST`
 - By default all unit tests are offline, api tests now require the `integration` build tag, and mutating integration tests require the `mutating` build tag

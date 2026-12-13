@@ -77,9 +77,15 @@ func (s *Scraper) GetTweetRetweeters(tweetId string, maxUsersNbr int, cursor str
 	return users, nextCursor, nil
 }
 
+type TweetReply struct {
+	ReplyToTweetID      string
+	ExcludeReplyUserIDs []string
+}
+
 type NewTweet struct {
 	Text   string
 	Medias []*Media
+	Reply  *TweetReply
 }
 
 type newTweet struct {
@@ -114,7 +120,7 @@ func (newTweet *newTweet) parse() *Tweet {
 }
 
 func (s *Scraper) CreateTweet(tweet NewTweet) (*Tweet, error) {
-	req, err := s.newRequest("POST", "https://x.com/i/api/graphql/oB-5XsHNAbjvARJEc8CZFw/CreateTweet")
+	req, err := s.newRequest("POST", "https://x.com/i/api/graphql/l4hk8uVGvR-a8kzQ4nOhPA/CreateTweet")
 	if err != nil {
 		return nil, err
 	}
@@ -144,36 +150,67 @@ func (s *Scraper) CreateTweet(tweet NewTweet) (*Tweet, error) {
 		"tweet_text":              tweet.Text,
 	}
 
+	if tweet.Reply != nil && tweet.Reply.ReplyToTweetID != "" {
+		exclude := tweet.Reply.ExcludeReplyUserIDs
+		if exclude == nil {
+			exclude = []string{}
+		}
+		variables["reply"] = map[string]interface{}{
+			"in_reply_to_tweet_id":   tweet.Reply.ReplyToTweetID,
+			"exclude_reply_user_ids": exclude,
+		}
+	}
+	variables["disallowed_reply_options"] = nil
+	variables["semantic_annotation_options"] = map[string]interface{}{
+		"source": "Unknown",
+	}
+
 	features := map[string]interface{}{
+		"premium_content_api_read_enabled":                                        false,
 		"communities_web_enable_tweet_community_results_fetch":                    true,
 		"c9s_tweet_anatomy_moderator_badge_enabled":                               true,
-		"tweetypie_unmention_optimization_enabled":                                true,
+		"responsive_web_grok_analyze_button_fetch_trends_enabled":                 false,
+		"responsive_web_grok_analyze_post_followups_enabled":                      true,
+		"rweb_cashtags_composer_attachment_enabled":                               true,
+		"responsive_web_jetfuel_frame":                                            true,
+		"rweb_sports_post_context_enabled":                                        true,
+		"x_elections_post_context_enabled":                                        true,
+		"responsive_web_grok_share_attachment_enabled":                            true,
+		"responsive_web_grok_annotations_enabled":                                 true,
 		"responsive_web_edit_tweet_api_enabled":                                   true,
+		"rweb_conversational_replies_downvote_enabled":                            false,
 		"graphql_is_translatable_rweb_tweet_is_translatable_enabled":              true,
 		"view_counts_everywhere_api_enabled":                                      true,
 		"longform_notetweets_consumption_enabled":                                 true,
 		"responsive_web_twitter_article_tweet_consumption_enabled":                true,
-		"tweet_awards_web_tipping_enabled":                                        false,
-		"creator_subscriptions_quote_tweet_preview_enabled":                       false,
+		"content_disclosure_indicator_enabled":                                    true,
+		"content_disclosure_ai_generated_indicator_enabled":                       true,
+		"responsive_web_grok_show_grok_translated_post":                           true,
+		"responsive_web_grok_analysis_button_from_backend":                        true,
+		"post_ctas_fetch_enabled":                                                 true,
 		"longform_notetweets_rich_text_read_enabled":                              true,
-		"longform_notetweets_inline_media_enabled":                                true,
-		"articles_preview_enabled":                                                true,
-		"rweb_video_timestamps_enabled":                                           true,
-		"rweb_tipjar_consumption_enabled":                                         true,
-		"responsive_web_graphql_exclude_directive_enabled":                        true,
+		"longform_notetweets_inline_media_enabled":                                false,
+		"profile_label_improvements_pcf_label_in_post_enabled":                    true,
+		"responsive_web_profile_redirect_enabled":                                 true,
+		"rweb_tipjar_consumption_enabled":                                         false,
 		"verified_phone_label_enabled":                                            false,
+		"responsive_web_nested_quote_preview_enabled":                             true,
+		"articles_preview_enabled":                                                true,
+		"rweb_cashtags_enabled":                                                   true,
+		"responsive_web_grok_community_note_auto_translation_is_enabled":          true,
 		"freedom_of_speech_not_reach_fetch_enabled":                               true,
 		"standardized_nudges_misinfo":                                             true,
 		"tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled": true,
-		"responsive_web_graphql_skip_user_profile_image_extensions_enabled":       false,
+		"responsive_web_grok_image_annotation_enabled":                            true,
+		"responsive_web_grok_imagine_annotation_enabled":                          true,
+		"responsive_web_made_on_x_label_enabled":                                  false,
 		"responsive_web_graphql_timeline_navigation_enabled":                      true,
-		"responsive_web_enhance_cards_enabled":                                    false,
 	}
 
 	body := map[string]interface{}{
 		"features":  features,
 		"variables": variables,
-		"queryId":   "oB-5XsHNAbjvARJEc8CZFw",
+		"queryId":   "l4hk8uVGvR-a8kzQ4nOhPA",
 	}
 
 	b, _ := json.Marshal(body)
